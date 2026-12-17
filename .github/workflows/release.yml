@@ -176,7 +176,10 @@ jobs:
           type=semver,pattern={{version}},value=${{ needs.get-version.outputs.version }}
           type=semver,pattern={{major}}.{{minor}},value=${{ needs.get-version.outputs.version }}
           type=semver,pattern={{major}},value=${{ needs.get-version.outputs.version }}
+          type=raw,value=${{ needs.get-version.outputs.version_tag }}
           type=raw,value=latest,enable={{is_default_branch}}
+        labels: |
+          org.opencontainers.image.revision=${{ needs.get-version.outputs.commit }}
     
     - name: Build and push Docker image
       uses: docker/build-push-action@v7.4.0
