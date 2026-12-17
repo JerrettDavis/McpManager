@@ -10,6 +10,10 @@ permissions:
   contents: write
   pull-requests: write
 
+concurrency:
+  group: screenshot-refresh
+  cancel-in-progress: false
+
 jobs:
   capture-screenshots:
     runs-on: ubuntu-latest
@@ -54,14 +58,17 @@ jobs:
       - name: Commit screenshot updates and open a pull request
         if: steps.changes.outputs.changed == 'true'
         run: |
+          existing=$(gh pr list --state open --limit 100 --json headRefName --jq '[.[] | select(.headRefName == "automation/update-screenshots" or (.headRefName | startswith("automation/screenshot-refresh-")))] | length')
+          if [ "$existing" -gt 0 ]; then
+            echo "An automated screenshot PR is already open; leaving its branch unchanged."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          branch="automation/update-screenshots"
-          git checkout -B "$branch"
+          branch="automation/screenshot-refresh-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git checkout -b "$branch"
           git commit -m "chore: update screenshots [automated]"
-          git push --force origin "$branch"
-          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')" ]; then
-            gh pr create --base main --head "$branch"               --title "chore: update screenshots [automated]"               --body "Automated weekly screenshot refresh."
-          fi
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "chore: update screenshots [automated]" --body "Automated weekly screenshot refresh."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
