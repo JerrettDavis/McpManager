@@ -172,12 +172,13 @@ jobs:
       uses: docker/metadata-action@v6
       with:
         images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+        flavor: |
+          latest=false
         tags: |
           type=semver,pattern={{version}},value=${{ needs.get-version.outputs.version }}
           type=semver,pattern={{major}}.{{minor}},value=${{ needs.get-version.outputs.version }}
           type=semver,pattern={{major}},value=${{ needs.get-version.outputs.version }}
           type=raw,value=${{ needs.get-version.outputs.version_tag }}
-          type=raw,value=latest,enable={{is_default_branch}}
         labels: |
           org.opencontainers.image.revision=${{ needs.get-version.outputs.commit }}
     
@@ -192,8 +193,56 @@ jobs:
         cache-to: type=gha,mode=max
         platforms: linux/amd64,linux/arm64
 
+  promote-latest:
+    needs: [get-version, build-docker]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-promote-latest
+      queue: max
+    permissions:
+      contents: read
+      packages: write
+    steps:
+    - uses: actions/checkout@v7.0.1
+      with:
+        ref: ${{ needs.get-version.outputs.commit }}
+
+    - name: Check current default branch
+      id: current
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        RELEASE_COMMIT: ${{ needs.get-version.outputs.commit }}
+      run: |
+        git fetch --no-tags origin "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"
+        DEFAULT_COMMIT="$(git rev-parse "refs/remotes/origin/${DEFAULT_BRANCH}^{commit}")"
+        if [ "$DEFAULT_COMMIT" = "$RELEASE_COMMIT" ]; then
+          echo "promote=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "Release commit is not the current default branch; leaving latest unchanged."
+        fi
+
+    - name: Set up Docker Buildx
+      if: steps.current.outputs.promote == 'true'
+      uses: docker/setup-buildx-action@v4
+
+    - name: Log in to Container Registry
+      if: steps.current.outputs.promote == 'true'
+      uses: docker/login-action@v4.8.0
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Promote versioned image
+      if: steps.current.outputs.promote == 'true'
+      env:
+        VERSION_TAG: ${{ needs.get-version.outputs.version_tag }}
+      run: |
+        IMAGE="$(printf '%s/%s' "$REGISTRY" "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
+        docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$VERSION_TAG"
+
   create-release:
-    needs: [get-version, build-artifacts, build-docker]
+    needs: [get-version, build-artifacts, build-docker, promote-latest]
     runs-on: ubuntu-latest
     permissions:
       contents: write
