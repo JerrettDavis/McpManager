@@ -15,17 +15,20 @@ namespace McpManager.Tests.EndToEnd;
 /// 2. RegistryRefreshWorker populates cache
 /// 3. UI queries cache and displays servers
 /// </summary>
-public class RegistryEndToEndTests(ITestOutputHelper output)
+public class RegistryEndToEndTests(ITestOutputHelper output) : IDisposable
 {
+    private readonly RegistryTestDatabase database = new();
+
+    public void Dispose() => database.Dispose();
     [Fact]
     public async Task FullApplicationFlow_RegistriesPopulateCacheAndUICanQuery()
     {
         // Arrange - simulate full app startup
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
+        services.AddMcpManagerServices(dbPath: database.Path);
         services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Debug));
 
-        var serviceProvider = services.BuildServiceProvider();
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Ensure clean database for each test
         using (var scope = serviceProvider.CreateScope())
@@ -142,10 +145,10 @@ public class RegistryEndToEndTests(ITestOutputHelper output)
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
+        services.AddMcpManagerServices(dbPath: database.Path);
         services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Information));
 
-        var serviceProvider = services.BuildServiceProvider();
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Ensure clean database for each test
         using (var scope = serviceProvider.CreateScope())
@@ -208,8 +211,8 @@ public class RegistryEndToEndTests(ITestOutputHelper output)
 
         // Arrange - set up dependencies
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Ensure clean database for each test
         using (var scope = serviceProvider.CreateScope())
@@ -316,8 +319,8 @@ public class RegistryEndToEndTests(ITestOutputHelper output)
 
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Ensure clean database for each test
         using (var scope = serviceProvider.CreateScope())
@@ -393,8 +396,8 @@ public class RegistryEndToEndTests(ITestOutputHelper output)
 
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Ensure clean database for each test
         using (var scope = serviceProvider.CreateScope())

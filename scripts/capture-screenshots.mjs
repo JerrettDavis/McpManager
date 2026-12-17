@@ -16,12 +16,12 @@ const projectRoot = resolve(__dirname, '..');
 const outputDir = resolve(projectRoot, 'docs', 'screenshots');
 
 const pages = [
-  { name: 'dashboard', path: '/', title: 'Dashboard' },
-  { name: 'browse-servers', path: '/servers/browse', title: 'Browse Servers' },
-  { name: 'installed-servers', path: '/servers/installed', title: 'Installed Servers' },
-  { name: 'agents', path: '/agents', title: 'Agents' },
-  { name: 'health', path: '/health', title: 'Server Health' },
-  { name: 'conflicts', path: '/conflicts', title: 'Conflicts' },
+  { name: 'dashboard', path: '/', title: 'Dashboard', heading: 'MCP Manager Dashboard' },
+  { name: 'browse-servers', path: '/servers/browse', title: 'Browse Servers', heading: 'Browse MCP Servers' },
+  { name: 'installed-servers', path: '/servers/installed', title: 'Installed Servers', heading: 'Installed MCP Servers' },
+  { name: 'agents', path: '/agents', title: 'Agents', heading: 'AI Agent Management' },
+  { name: 'health', path: '/health', title: 'Server Health', heading: 'Server Health' },
+  { name: 'conflicts', path: '/conflicts', title: 'Conflicts', heading: 'Conflicts' },
 ];
 
 const themes = [
@@ -108,8 +108,11 @@ async function main() {
         const url = `${baseUrl}${page.path}`;
         console.log(`  ${page.title} (${url})...`);
 
-        await tab.goto(url, { waitUntil: 'networkidle', timeout: 15_000 });
-        await tab.waitForTimeout(1000);
+        const response = await tab.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+        if (!response?.ok()) throw new Error(`Failed to load ${url}: ${response?.status()}`);
+        await tab.getByRole('heading', { level: 1, name: page.heading }).waitFor();
+        await tab.locator('.spinner-border:visible').first().waitFor({ state: 'hidden' });
+        await tab.evaluate(() => document.fonts.ready);
 
         const filename = `${page.name}-${theme.name}.png`;
         const outputPath = resolve(outputDir, filename);

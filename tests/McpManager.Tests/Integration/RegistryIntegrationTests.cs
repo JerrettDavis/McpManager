@@ -9,15 +9,18 @@ namespace McpManager.Tests.Integration;
 /// Integration tests to validate that all registries are properly loaded
 /// and configured in the DI container.
 /// </summary>
-public class RegistryIntegrationTests
+public class RegistryIntegrationTests : IDisposable
 {
+    private readonly RegistryTestDatabase database = new();
+
+    public void Dispose() => database.Dispose();
     [Fact]
     public void ServiceCollection_RegistersAllExpectedRegistries()
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
@@ -40,8 +43,8 @@ public class RegistryIntegrationTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
@@ -67,8 +70,8 @@ public class RegistryIntegrationTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
@@ -98,8 +101,8 @@ public class RegistryIntegrationTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
@@ -129,8 +132,8 @@ public class RegistryIntegrationTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
@@ -151,8 +154,8 @@ public class RegistryIntegrationTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
@@ -173,8 +176,8 @@ public class RegistryIntegrationTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
@@ -215,8 +218,8 @@ public class RegistryIntegrationTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
@@ -254,8 +257,8 @@ public class RegistryIntegrationTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
@@ -288,8 +291,8 @@ public class RegistryIntegrationTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries1 = serviceProvider.GetServices<IServerRegistry>().ToList();
