@@ -10,15 +10,18 @@ namespace McpManager.Tests.Integration;
 /// Tests to validate that we're actually getting servers from all registries.
 /// These tests help diagnose pagination and data loading issues.
 /// </summary>
-public class ServerCountValidationTests(ITestOutputHelper output)
+public class ServerCountValidationTests(ITestOutputHelper output) : IDisposable
 {
+    private readonly RegistryTestDatabase database = new();
+
+    public void Dispose() => database.Dispose();
     [Fact]
     public async Task AllRegistries_ReportDetailedServerCounts()
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
 
         // Act
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
@@ -85,8 +88,8 @@ public class ServerCountValidationTests(ITestOutputHelper output)
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
         var registry = registries.FirstOrDefault(r => r.Name == "Model Context Protocol Registry");
 
@@ -125,8 +128,8 @@ public class ServerCountValidationTests(ITestOutputHelper output)
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
         var registry = registries.FirstOrDefault(r => r.Name == "MCPServers.com");
 
@@ -185,8 +188,8 @@ public class ServerCountValidationTests(ITestOutputHelper output)
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
         var registry = registries.FirstOrDefault(r => r.Name == "MCP GitHub Reference Servers");
 
@@ -214,8 +217,8 @@ public class ServerCountValidationTests(ITestOutputHelper output)
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpManagerServices();
-        var serviceProvider = services.BuildServiceProvider();
+        services.AddMcpManagerServices(dbPath: database.Path);
+        using var serviceProvider = services.BuildServiceProvider();
         var registries = serviceProvider.GetServices<IServerRegistry>().ToList();
 
         // Act - load all servers
