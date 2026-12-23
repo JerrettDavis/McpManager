@@ -287,6 +287,7 @@ public class ConfigImporter : IConfigImporter
             AgentType.ClaudeCode => "Claude Code",
             AgentType.GitHubCopilot => "GitHub Copilot",
             AgentType.OpenClaw => "OpenClaw",
+            AgentType.RovoCli => "Rovo CLI",
             AgentType.OpenAICodex => "OpenAI Codex",
             _ => agentType.ToString()
         };

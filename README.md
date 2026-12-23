@@ -204,6 +204,7 @@ dotnet test /p:CollectCoverage=true  # with coverage
 
 - Claude Desktop
 - GitHub Copilot (VS Code)
+- [Rovo CLI](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta) (discover, add and remove stdio, HTTP and SSE servers in the default `~/.rovo/mcp.json`). Use Rovo’s `/mcp` for enablement. MCP Manager lists configured entries and leaves `config.yml` untouched, including disabled signatures and custom paths.
 - Custom agents via `IAgentConnector` interface
 
 ## Development

@@ -94,6 +94,7 @@ public class AgentManager(IEnumerable<IAgentConnector> connectors) : IAgentManag
             AgentType.GitHubCopilot => "GitHub Copilot",
             AgentType.OpenAICodex => "OpenAI Codex",
             AgentType.OpenClaw => "OpenClaw",
+            AgentType.RovoCli => "Rovo CLI",
             _ => agentType.ToString()
         };
     }
