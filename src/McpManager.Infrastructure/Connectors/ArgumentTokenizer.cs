@@ -19,8 +19,11 @@ internal static class ArgumentTokenizer
                     var nextCharacter = arguments[index + 1];
                     if (nextCharacter == quoteCharacter || nextCharacter == '\\')
                     {
-                        if (nextCharacter == quoteCharacter &&
-                            (index + 2 >= arguments.Length || char.IsWhiteSpace(arguments[index + 2])))
+                        // A drive-rooted Windows path can end in a single backslash before its
+                        // closing quote. Elsewhere an escaped quote is literal, even before a space.
+                        if (nextCharacter == quoteCharacter && current.Length >= 2 &&
+                            char.IsAsciiLetter(current[0]) && current[1] == ':' &&
+                            (current.Length == 2 || current[2] == '\\'))
                         {
                             current.Append(character);
                             tokenStarted = true;

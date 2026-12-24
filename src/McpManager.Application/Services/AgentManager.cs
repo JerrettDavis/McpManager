@@ -51,11 +51,19 @@ public class AgentManager(IEnumerable<IAgentConnector> connectors) : IAgentManag
 
         var configPath = await connector.GetConfigurationPathAsync();
         List<ConfiguredAgentServer>? configuredServersList = null;
-        var configuredServersTask = connector.GetConfiguredServersAsync();
-        if (configuredServersTask != null)
+        try
         {
-            var configuredServers = await configuredServersTask;
-            configuredServersList = configuredServers?.ToList();
+            var configuredServersTask = connector.GetConfiguredServersAsync();
+            if (configuredServersTask != null)
+            {
+                var configuredServers = await configuredServersTask;
+                configuredServersList = configuredServers?.ToList();
+            }
+        }
+        catch (InvalidDataException)
+        {
+            // An empty snapshot would cause sync and the details page to untrack every server.
+            return null;
         }
 
         configuredServersList ??= (await connector.GetConfiguredServerIdsAsync())

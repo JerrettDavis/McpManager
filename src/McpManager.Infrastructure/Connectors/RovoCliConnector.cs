@@ -31,8 +31,18 @@ public class RovoCliConnector(Func<string>? homeDirectoryResolver = null) : IAge
     /// <inheritdoc />
     public async Task<IEnumerable<ConfiguredAgentServer>> GetConfiguredServersAsync()
     {
-        var root = await ReadConfigAsync();
-        if (root?["mcpServers"] is not JsonObject servers)
+        JsonObject root;
+        await UpdateGate.WaitAsync();
+        try
+        {
+            root = await ReadConfigAsync() ?? throw new InvalidDataException("Unable to read Rovo MCP configuration.");
+        }
+        finally
+        {
+            UpdateGate.Release();
+        }
+
+        if (root["mcpServers"] is not JsonObject servers)
         {
             return [];
         }
@@ -111,11 +121,6 @@ public class RovoCliConnector(Func<string>? homeDirectoryResolver = null) : IAge
     private async Task<JsonObject?> ReadConfigAsync()
     {
         var path = await GetConfigurationPathAsync();
-        if (!File.Exists(path))
-        {
-            return new JsonObject();
-        }
-
         try
         {
             // Keep unknown fields intact and refuse to replace malformed configurations.
@@ -126,6 +131,10 @@ public class RovoCliConnector(Func<string>? homeDirectoryResolver = null) : IAge
             {
                 return root;
             }
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new JsonObject();
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {

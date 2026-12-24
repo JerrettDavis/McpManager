@@ -1,7 +1,11 @@
 using McpManager.Application.Services;
+using McpManager.Core.Interfaces;
+using McpManager.Core.Models;
 using McpManager.Infrastructure.Connectors;
 using McpManager.Infrastructure.Import;
+using Moq;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 
 namespace McpManager.Tests.Services;
 
@@ -16,6 +20,74 @@ public class RovoCliConnectorTests : IDisposable
     }
 
     public void Dispose() => _home.Delete(recursive: true);
+
+    [Fact]
+    public async Task GetConfiguredServersAsync_WriterHoldsGate_WaitsForCompletedEdit()
+    {
+        // Hold the writer gate explicitly so this test never depends on disk timing.
+        var gate = (SemaphoreSlim)typeof(RovoCliConnector)
+            .GetField("UpdateGate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .GetValue(null)!;
+        await gate.WaitAsync();
+        Task<IEnumerable<ConfiguredAgentServer>> read;
+        try
+        {
+            read = _connector.GetConfiguredServersAsync();
+            Assert.False(read.IsCompleted);
+            _home.CreateSubdirectory(".rovo");
+            await File.WriteAllTextAsync(await _connector.GetConfigurationPathAsync(), """{"mcpServers":{"ok":{}}}""");
+        }
+        finally
+        {
+            gate.Release();
+        }
+        Assert.Equal("ok", Assert.Single(await read).ServerId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DetectInstalledAgentsAsync_ConfigReadFails_SkipsOnlyAffectedAgent(bool inaccessible)
+    {
+        _home.CreateSubdirectory(".rovo");
+        var path = await _connector.GetConfigurationPathAsync();
+        if (inaccessible)
+        {
+            Directory.CreateDirectory(path);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(path, "{");
+        }
+        var other = new Mock<IAgentConnector>();
+        other.Setup(c => c.AgentType).Returns(AgentType.Claude);
+        other.Setup(c => c.IsAgentInstalledAsync()).ReturnsAsync(true);
+        other.Setup(c => c.GetConfiguredServersAsync()).ReturnsAsync([]);
+        var manager = new AgentManager([_connector, other.Object]);
+
+        Assert.Null(await manager.GetAgentByIdAsync("rovocli"));
+        Assert.Equal("claude", Assert.Single(await manager.DetectInstalledAgentsAsync()).Id);
+
+        if (inaccessible)
+        {
+            Directory.Delete(path);
+        }
+        await File.WriteAllTextAsync(path, """{"mcpServers":{}}""");
+        var recovered = await manager.GetAgentByIdAsync("rovocli");
+        Assert.NotNull(recovered);
+        Assert.Empty(recovered.ConfiguredServers);
+    }
+
+    [Theory]
+    [InlineData("\"say \\\"hello\\\" world\" --flag", "say \"hello\" world")]
+    [InlineData("'say \\'hello\\' world' --flag", "say 'hello' world")]
+    public async Task AddServerToAgentAsync_EscapedQuoteBeforeSpace_PreservesArgument(string args, string expected)
+    {
+        Assert.True(await _connector.AddServerToAgentAsync("local", new() { ["command"] = "node", ["args"] = args }));
+        var server = Assert.Single(await _connector.GetConfiguredServersAsync());
+        var saved = JsonSerializer.Deserialize<string[]>(server.RawConfig["args"]);
+        Assert.Equal(new[] { expected, "--flag" }, saved);
+    }
 
     [Fact]
     public async Task DetectInstalledAgentsAsync_RovoDirectoryExists_UsesDefaultMcpFile()
@@ -153,7 +225,7 @@ public class RovoCliConnectorTests : IDisposable
         var path = await _connector.GetConfigurationPathAsync();
         await File.WriteAllTextAsync(path, original);
 
-        Assert.Empty(await _connector.GetConfiguredServersAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => _connector.GetConfiguredServersAsync());
         Assert.False(await _connector.AddServerToAgentAsync("test", new() { ["command"] = "node" }));
         Assert.False(await _connector.RemoveServerFromAgentAsync("bad"));
         Assert.Equal(original, await File.ReadAllTextAsync(path));
