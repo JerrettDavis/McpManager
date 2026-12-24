@@ -1,5 +1,6 @@
 using McpManager.Application.Services;
 using McpManager.Infrastructure.Connectors;
+using McpManager.Infrastructure.Import;
 using System.Text.Json.Nodes;
 
 namespace McpManager.Tests.Services;
@@ -49,6 +50,61 @@ public class RovoCliConnectorTests : IDisposable
         Assert.Equal("node", server.RawConfig["command"]);
         Assert.Equal(config["args"], server.RawConfig["args"]);
         Assert.Equal(config["env"], server.RawConfig["env"]);
+    }
+
+    [Fact]
+    public async Task AddServerToAgentAsync_ManualArguments_PreservesQuotedPathsAndEmptyArguments()
+    {
+        var config = new Dictionary<string, string>
+        {
+            ["command"] = "node",
+            ["args"] = "\"my server.js\" --verbose 'two words' \"\""
+        };
+
+        Assert.True(await _connector.AddServerToAgentAsync("local", config));
+
+        var server = Assert.Single(await _connector.GetConfiguredServersAsync());
+        Assert.Equal("""["my server.js","--verbose","two words",""]""", server.RawConfig["args"]);
+    }
+
+    [Fact]
+    public async Task ConcurrentEdits_AcrossConnectors_KeepEverySuccessfulChange()
+    {
+        var other = new RovoCliConnector(() => _home.FullName);
+        var config = new Dictionary<string, string> { ["command"] = "node" };
+        Assert.True(await _connector.AddServerToAgentAsync("old", config));
+
+        var names = Enumerable.Range(1, 8).Select(i => $"new-{i}").ToArray();
+        var edits = names.Select(name => other.AddServerToAgentAsync(name, config))
+            .Append(_connector.RemoveServerFromAgentAsync("old"));
+
+        Assert.All(await Task.WhenAll(edits), result => Assert.True(result));
+        Assert.Equal(names, (await _connector.GetConfiguredServerIdsAsync()).Order());
+    }
+
+    [Fact]
+    public async Task DetectSourcesAsync_ListsOnlyImportableRovoCommands()
+    {
+        _home.CreateSubdirectory(".rovo");
+        await File.WriteAllTextAsync(await _connector.GetConfigurationPathAsync(), """
+            {
+              "mcpServers": {
+                "local": { "command": "node", "args": ["my server.js"] },
+                "http": { "transport": "http", "url": "https://example.org/http" },
+                "events": { "transport": "sse", "url": "https://example.org/events" },
+                "implicit": { "url": "https://example.org/mcp" }
+              }
+            }
+            """);
+        var importer = new ConfigImporter([_connector]);
+
+        var source = Assert.Single(await importer.DetectSourcesAsync(), item => item.AgentName == "Rovo CLI");
+
+        var local = Assert.Single(source.Servers);
+        Assert.Equal("local", local.Name);
+        Assert.Equal("node", local.Command);
+        Assert.Equal("my server.js", Assert.Single(local.Args));
+        Assert.Equal(4, (await _connector.GetConfiguredServerIdsAsync()).Count());
     }
 
     [Theory]

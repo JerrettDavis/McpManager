@@ -12,6 +12,7 @@ public class RovoCliConnector(Func<string>? homeDirectoryResolver = null) : IAge
 {
     private readonly string _directory = Path.Combine(
         homeDirectoryResolver?.Invoke() ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".rovo");
+    private static readonly SemaphoreSlim UpdateGate = new(1, 1);
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     /// <inheritdoc />
@@ -50,49 +51,54 @@ public class RovoCliConnector(Func<string>? homeDirectoryResolver = null) : IAge
     /// <inheritdoc />
     public async Task<bool> AddServerToAgentAsync(string serverId, Dictionary<string, string>? config = null)
     {
-        var root = await ReadConfigAsync();
-        if (root == null || string.IsNullOrWhiteSpace(serverId) || config == null)
+        if (string.IsNullOrWhiteSpace(serverId) || config == null)
         {
             return false;
         }
 
-        root["mcpServers"] ??= new JsonObject();
-        var servers = root["mcpServers"]!.AsObject();
-        if (servers.ContainsKey(serverId))
-        {
-            return false;
-        }
-
+        JsonObject? entry;
         try
         {
-            var entry = CreateEntry(config);
-            if (entry == null)
-            {
-                return false;
-            }
-
-            servers.Add(serverId, entry);
-            Directory.CreateDirectory(_directory);
-            await File.WriteAllTextAsync(await GetConfigurationPathAsync(), root.ToJsonString(Indented));
-            return true;
+            entry = CreateEntry(config);
         }
         catch (JsonException)
         {
             return false;
         }
+
+        return entry != null && await UpdateServersAsync(servers => servers.TryAdd(serverId, entry));
     }
 
     /// <inheritdoc />
-    public async Task<bool> RemoveServerFromAgentAsync(string serverId)
-    {
-        var root = await ReadConfigAsync();
-        if (root?["mcpServers"] is not JsonObject servers || !servers.Remove(serverId))
-        {
-            return false;
-        }
+    public Task<bool> RemoveServerFromAgentAsync(string serverId) =>
+        UpdateServersAsync(servers => servers.Remove(serverId));
 
-        await File.WriteAllTextAsync(await GetConfigurationPathAsync(), root.ToJsonString(Indented));
-        return true;
+    private async Task<bool> UpdateServersAsync(Func<JsonObject, bool> update)
+    {
+        // Different connector instances can edit the same file. Serialize the entire read-modify-write.
+        await UpdateGate.WaitAsync();
+        try
+        {
+            var root = await ReadConfigAsync();
+            if (root == null)
+            {
+                return false;
+            }
+
+            root["mcpServers"] ??= new JsonObject();
+            if (!update(root["mcpServers"]!.AsObject()))
+            {
+                return false;
+            }
+
+            Directory.CreateDirectory(_directory);
+            await File.WriteAllTextAsync(await GetConfigurationPathAsync(), root.ToJsonString(Indented));
+            return true;
+        }
+        finally
+        {
+            UpdateGate.Release();
+        }
     }
 
     /// <inheritdoc />
@@ -141,7 +147,7 @@ public class RovoCliConnector(Func<string>? homeDirectoryResolver = null) : IAge
             {
                 var arguments = args.TrimStart().StartsWith('[')
                     ? JsonSerializer.Deserialize<string[]>(args)
-                    : args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    : ArgumentTokenizer.Tokenize(args).ToArray();
                 if (arguments == null || arguments.Any(arg => arg == null))
                 {
                     return null;

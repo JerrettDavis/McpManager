@@ -8,7 +8,7 @@ namespace McpManager.Infrastructure.Import;
 /// <summary>
 /// Detects and imports MCP server configurations from installed AI agents.
 /// Scans known config locations for Claude Desktop, Claude Code, Copilot,
-/// OpenClaw, Codex, and Cursor, then allows selective import into a target agent.
+/// OpenClaw, Codex, Rovo CLI, and Cursor, then allows selective import into a target agent.
 /// </summary>
 public class ConfigImporter : IConfigImporter
 {
@@ -39,6 +39,15 @@ public class ConfigImporter : IConfigImporter
                 if (isInstalled)
                 {
                     var configuredServers = await connector.GetConfiguredServersAsync();
+                    if (connector.AgentType == AgentType.RovoCli)
+                    {
+                        // ImportableServer carries commands, arguments and environment, but no remote connection details.
+                        configuredServers = configuredServers.Where(server =>
+                            !string.IsNullOrWhiteSpace(server.RawConfig.GetValueOrDefault("command")) &&
+                            server.RawConfig.GetValueOrDefault("transport", "stdio") == "stdio" &&
+                            !server.RawConfig.ContainsKey("url"));
+                    }
+
                     source.Servers = configuredServers.Select(cs => ToImportableServer(cs)).ToList();
                 }
             }
