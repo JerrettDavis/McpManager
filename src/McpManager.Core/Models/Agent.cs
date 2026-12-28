@@ -121,5 +121,6 @@ public enum AgentType
     OpenAICodex,
     ClaudeCode,
     OpenClaw,
-    Other
+    Other,
+    RovoCli
 }

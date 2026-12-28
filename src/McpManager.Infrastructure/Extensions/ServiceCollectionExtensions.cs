@@ -153,6 +153,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAgentConnector, ClaudeConnector>();
         services.AddSingleton<IAgentConnector, CopilotConnector>();
         services.AddSingleton<IAgentConnector, ClaudeCodeConnector>();
+        services.AddSingleton<IAgentConnector, RovoCliConnector>();
         services.AddSingleton<IAgentConnector, CodexConnector>();
         services.AddSingleton<IAgentConnector, OpenClawConnector>();
 

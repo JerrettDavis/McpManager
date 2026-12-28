@@ -595,8 +595,11 @@ public class OpenClawConnectorTests : IDisposable
         Assert.Equal("--flag", args[1].GetString());
     }
 
-    [Fact]
-    public async Task AddServerToAgentAsync_PreservesQuotedPathEndingWithBackslash()
+    [Theory]
+    [InlineData("\"C:\\Repos\\\"", "C:\\Repos\\")]
+    [InlineData("\".\\my folder\\\"", ".\\my folder\\")]
+    [InlineData("\"C:\\tool\\\"quoted text\"", "C:\\tool\"quoted text")]
+    public async Task AddServerToAgentAsync_QuotedPaths_PreservesArgumentBoundaries(string path, string expected)
     {
         var connector = CreateConnector();
         var configPath = Path.Combine(_testRoot, "openclaw.json");
@@ -604,7 +607,7 @@ public class OpenClawConnectorTests : IDisposable
         var config = new Dictionary<string, string>
         {
             ["command"] = "npx",
-            ["args"] = "\"C:\\Repos\\\" --mode read-only"
+            ["args"] = path + " --mode read-only"
         };
 
         await connector.AddServerToAgentAsync("filesystem", config);
@@ -616,7 +619,7 @@ public class OpenClawConnectorTests : IDisposable
             .GetProperty("filesystem")
             .GetProperty("args");
 
-        Assert.Equal("C:\\Repos\\", args[0].GetString());
+        Assert.Equal(expected, args[0].GetString());
         Assert.Equal("--mode", args[1].GetString());
         Assert.Equal("read-only", args[2].GetString());
     }

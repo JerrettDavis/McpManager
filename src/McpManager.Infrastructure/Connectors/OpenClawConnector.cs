@@ -481,7 +481,7 @@ public class OpenClawConnector(
             }
         }
 
-        var args = TokenizeArguments(trimmed)
+        var args = ArgumentTokenizer.Tokenize(trimmed)
             .Select(arg => JsonValue.Create(arg))
             .ToArray();
 
@@ -951,82 +951,6 @@ public class OpenClawConnector(
         }
 
         return lastSegment;
-    }
-
-    private static IEnumerable<string> TokenizeArguments(string arguments)
-    {
-        var tokens = new List<string>();
-        var current = new System.Text.StringBuilder();
-        char? quoteCharacter = null;
-        var tokenStarted = false;
-        for (var index = 0; index < arguments.Length; index++)
-        {
-            var character = arguments[index];
-
-            if (quoteCharacter != null)
-            {
-                if (character == '\\' && index + 1 < arguments.Length)
-                {
-                    var nextCharacter = arguments[index + 1];
-                    if (nextCharacter == quoteCharacter || nextCharacter == '\\')
-                    {
-                        if (nextCharacter == quoteCharacter &&
-                            (index + 2 >= arguments.Length || char.IsWhiteSpace(arguments[index + 2])))
-                        {
-                            current.Append(character);
-                            tokenStarted = true;
-                            continue;
-                        }
-
-                        current.Append(nextCharacter);
-                        tokenStarted = true;
-                        index++;
-                        continue;
-                    }
-                }
-
-                if (character == quoteCharacter)
-                {
-                    quoteCharacter = null;
-                }
-                else
-                {
-                    current.Append(character);
-                    tokenStarted = true;
-                }
-
-                continue;
-            }
-
-            if (character is '"' or '\'')
-            {
-                quoteCharacter = character;
-                tokenStarted = true;
-                continue;
-            }
-
-            if (char.IsWhiteSpace(character))
-            {
-                if (tokenStarted)
-                {
-                    tokens.Add(current.ToString());
-                    current.Clear();
-                    tokenStarted = false;
-                }
-
-                continue;
-            }
-
-            current.Append(character);
-            tokenStarted = true;
-        }
-
-        if (tokenStarted)
-        {
-            tokens.Add(current.ToString());
-        }
-
-        return tokens;
     }
 
     private static void CleanupEmptySections(JsonObject root, JsonObject servers)
