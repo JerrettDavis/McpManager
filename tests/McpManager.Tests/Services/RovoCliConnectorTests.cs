@@ -81,7 +81,13 @@ public class RovoCliConnectorTests : IDisposable
     [Theory]
     [InlineData("\"say \\\"hello\\\" world\" --flag", "say \"hello\" world")]
     [InlineData("'say \\'hello\\' world' --flag", "say 'hello' world")]
-    public async Task AddServerToAgentAsync_EscapedQuoteBeforeSpace_PreservesArgument(string args, string expected)
+    [InlineData("\"C:\\tool\\\"quoted text\" --flag", "C:\\tool\"quoted text")]
+    [InlineData("\"C:\\tool\\\"quoted\\\" text\" --flag", "C:\\tool\"quoted\" text")]
+    [InlineData("\"O'Brien\\my folder\\\" --flag", "O'Brien\\my folder\\")]
+    [InlineData("\".\\my folder\\\" --flag", ".\\my folder\\")]
+    [InlineData("\"..\\my folder\\\" --flag", "..\\my folder\\")]
+    [InlineData("\"C:\\\" --flag", "C:\\")]
+    public async Task AddServerToAgentAsync_QuotedArguments_PreservesArgumentBoundaries(string args, string expected)
     {
         Assert.True(await _connector.AddServerToAgentAsync("local", new() { ["command"] = "node", ["args"] = args }));
         var server = Assert.Single(await _connector.GetConfiguredServersAsync());

@@ -19,11 +19,11 @@ internal static class ArgumentTokenizer
                     var nextCharacter = arguments[index + 1];
                     if (nextCharacter == quoteCharacter || nextCharacter == '\\')
                     {
-                        // A drive-rooted Windows path can end in a single backslash before its
-                        // closing quote. Elsewhere an escaped quote is literal, even before a space.
-                        if (nextCharacter == quoteCharacter && current.Length >= 2 &&
-                            char.IsAsciiLetter(current[0]) && current[1] == ':' &&
-                            (current.Length == 2 || current[2] == '\\'))
+                        // Only a quote at an argument boundary can close a Windows path.
+                        // Keep the separator and let the next iteration consume the quote.
+                        if (nextCharacter == quoteCharacter &&
+                            (index + 2 == arguments.Length || char.IsWhiteSpace(arguments[index + 2])) &&
+                            IsWindowsPath(current.ToString(), nextCharacter))
                         {
                             current.Append(character);
                             tokenStarted = true;
@@ -79,5 +79,17 @@ internal static class ArgumentTokenizer
         }
 
         return tokens;
+    }
+
+    private static bool IsWindowsPath(string value, char delimiter)
+    {
+        // Embedded quotes indicate literal text, even when followed by a space.
+        if (value.Contains(delimiter))
+        {
+            return false;
+        }
+
+        return value.Contains('\\') || value is "." or ".." ||
+            (value.Length == 2 && char.IsAsciiLetter(value[0]) && value[1] == ':');
     }
 }
